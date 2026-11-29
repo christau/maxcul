@@ -28,7 +28,7 @@ from homeassistant.core import (
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import DeviceInfo
 
-from maxcul._const import (
+from ._vendor._const import (
     ATTR_DEVICE_ID,
     SHUTTER_CONTACT,
     SHUTTER_OPEN
@@ -100,7 +100,9 @@ class MaxShutter(BinarySensorEntity):
 
             self.async_schedule_update_ha_state()
 
-        async_dispatcher_connect(self.hass, SIGNAL_SHUTTER_UPDATE, update)
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, SIGNAL_SHUTTER_UPDATE, update)
+        )
 
     @property
     def name(self) -> str:

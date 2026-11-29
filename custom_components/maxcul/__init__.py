@@ -20,9 +20,8 @@ from homeassistant.core import (
 
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.dispatcher import dispatcher_send
-from homeassistant.helpers import device_registry as dr
 
-from maxcul import (
+from ._vendor import (
     MaxConnection,
     EVENT_DEVICE_PAIRED,
     EVENT_DEVICE_REPAIRED,
@@ -76,11 +75,10 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry):
 
     hass.data[DOMAIN][CONF_CONNECTIONS][device_path] = connection
 
-    device_registry = dr.async_get(hass)
-    for device_entry in dr.async_entries_for_config_entry(device_registry, config_entry.entry_id):
-        for (_, device_id) in device_entry.identifiers:
-            if device_id not in config_entry.data.get(CONF_DEVICES).keys():
-                device_registry.async_remove_device(device_entry.id)
+    # Do not delete registry devices during setup. A missing saved device list
+    # must be diagnosed, not turned into irreversible registry cleanup.
+    LOGGER.info("MaxCUL local hotfix 0.2.3: loading %d saved devices from %s",
+                len(config_entry.data.get(CONF_DEVICES, {})), device_path)
 
     def _service_enable_pairing(service: ServiceCall):
         service_device_path = service.data[SERVICE_CONF_DEVICE_PATH]
@@ -153,7 +151,7 @@ class MaxCulConnection:
     def set_temperature(self, device_id: int, target_temperature: float, mode):
         ''' Set the target temperature of a thermostat device '''
         LOGGER.debug(f"Setting temperature on {device_id} to {target_temperature} (mode: {mode})")
-        self._connection.set_temperature(
+        return self._connection.set_temperature(
             device_id,
             target_temperature,
             mode

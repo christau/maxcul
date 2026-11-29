@@ -24,7 +24,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
 
-from maxcul._const import (
+from ._vendor._const import (
     ATTR_BATTERY_LOW,
     ATTR_DEVICE_ID,
     ATTR_DEVICE_TYPE,
@@ -61,34 +61,39 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, asyn
                 MaxShutter(hass, config_entry, connection, device_id, device[CONF_NAME])
             )
 
+    known_ids = {device._device_id for device in devices}
     async_add_devices(devices)
 
     @callback
     def paired_callback(payload):
         connection_device_path = payload.get(ATTR_CONNECTION_DEVICE_PATH)
-        if connection_device_path is not device_path:
+        if connection_device_path != device_path:
             return
 
         device_id = str(payload.get(ATTR_DEVICE_ID))
         device_name = payload.get(ATTR_DEVICE_SERIAL)
 
-        devices = config_entry.data.get(CONF_DEVICES)
-        if device_id in devices:
+        if device_id in known_ids:
             return
 
         devices_to_add = []
         devices_to_add.append(MaxBattery(connection, device_id, device_name))
 
         device_type = payload.get(ATTR_DEVICE_TYPE)
-        if device_type is SHUTTER_CONTACT:
+        if device_type == SHUTTER_CONTACT:
             devices_to_add.append(
                 MaxShutter(hass, config_entry, connection, device_id, device_name)
             )
 
+        known_ids.add(device_id)
         async_add_devices(devices_to_add)
 
-    async_dispatcher_connect(hass, SIGNAL_DEVICE_PAIRED, paired_callback)
-    async_dispatcher_connect(hass, SIGNAL_DEVICE_REPAIRED, paired_callback)
+    config_entry.async_on_unload(
+        async_dispatcher_connect(hass, SIGNAL_DEVICE_PAIRED, paired_callback)
+    )
+    config_entry.async_on_unload(
+        async_dispatcher_connect(hass, SIGNAL_DEVICE_REPAIRED, paired_callback)
+    )
 
 
 class MaxBattery(BinarySensorEntity):
@@ -123,8 +128,12 @@ class MaxBattery(BinarySensorEntity):
 
             self.async_schedule_update_ha_state()
 
-        async_dispatcher_connect(self.hass, SIGNAL_THERMOSTAT_UPDATE, update)
-        async_dispatcher_connect(self.hass, SIGNAL_SHUTTER_UPDATE, update)
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, SIGNAL_THERMOSTAT_UPDATE, update)
+        )
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, SIGNAL_SHUTTER_UPDATE, update)
+        )
 
     @property
     def name(self) -> str:

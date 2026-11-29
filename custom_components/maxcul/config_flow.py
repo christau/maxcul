@@ -21,7 +21,7 @@ from homeassistant.data_entry_flow import FlowResult
 from homeassistant.components import usb
 
 from serial import Serial
-from maxcul._telnet import TelnetSerial
+from ._vendor._telnet import TelnetSerial
 import serial.tools.list_ports
 import voluptuous as vol
 
